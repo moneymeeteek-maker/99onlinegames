@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#071426">
+<title>GM STUDIO ARCADE — 99 GIER</title>
+<style>
+:root{--bg:#071426;--panel:#10243d;--cyan:#70edff;--purple:#8d5cff;--muted:#a9bfd8}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at top,#16345a 0,#071426 58%);color:#fff;font-family:Arial,sans-serif;min-height:100vh}
+button{border:0;border-radius:11px;padding:12px 17px;color:#fff;background:linear-gradient(110deg,#087bd8,#6934c9);font-weight:800;cursor:pointer}
+button:hover{filter:brightness(1.15);transform:translateY(-1px)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
+header{padding:24px 18px 12px;text-align:center}
+.brand{color:var(--cyan);letter-spacing:4px;font-size:12px;font-weight:bold}
+h1{font-size:clamp(34px,7vw,62px);margin:10px 0;color:var(--cyan);text-shadow:0 0 24px #008cff}
+header p{color:var(--muted);margin:0}
+.toolbar{max-width:1100px;margin:18px auto;padding:0 16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+#search{flex:1;min-width:190px;background:#0d2037;border:1px solid #31516f;border-radius:10px;color:white;padding:13px}
+#count{color:var(--muted);font-size:13px}
+#games{max-width:1100px;margin:0 auto;padding:0 16px 40px;display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:12px}
+.game-card{background:linear-gradient(145deg,#132b48,#0c1c31);border:1px solid #294968;border-radius:15px;padding:15px;min-height:142px;display:flex;flex-direction:column;justify-content:space-between}
+.game-card .num{font-size:11px;color:var(--cyan);letter-spacing:1px}
+.game-card .emoji{font-size:28px;margin:7px 0}
+.game-card h3{font-size:15px;margin:0 0 7px}
+.game-card p{font-size:11px;color:var(--muted);margin:0 0 12px;line-height:1.4}
+.game-card button{width:100%;padding:9px}
+footer{text-align:center;color:#82a8ca;font-size:11px;letter-spacing:2px;padding:18px}
+#gameScreen{position:fixed;inset:0;background:#06101e;z-index:10;display:none;flex-direction:column}
+#gameTop{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;background:#0b1c31;border-bottom:1px solid #284766}
+#gameName{font-weight:bold;color:var(--cyan)}
+#stats{font-size:13px;color:#d7eaff}
+#stage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(ellipse at center,#153a54,#071426)}
+canvas{display:block;width:min(94vw,900px);height:min(75vh,620px);max-height:100%;background:#0b1b2c;border:1px solid #34516e;border-radius:16px;touch-action:none}
+#instructions{position:absolute;top:10px;left:0;right:0;text-align:center;color:#c6def5;font-size:13px;pointer-events:none;text-shadow:0 2px 4px #000}
+#gameBottom{padding:10px;text-align:center;color:#9bb8d6;font-size:12px}
+.overlay{position:absolute;inset:0;background:#06101eed;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:22px;z-index:3}
+.overlay h2{color:var(--cyan);font-size:clamp(28px,6vw,48px);margin:10px}
+.overlay p{color:#c3d9ef;max-width:520px;line-height:1.5}
+.loading-track{width:min(280px,75vw);height:8px;background:#24364b;border:1px solid var(--cyan);margin:18px auto;overflow:hidden}
+.loading-fill{height:100%;width:0;background:var(--cyan);animation:load 1.25s ease forwards}
+@keyframes load{to{width:100%}}
+.hidden{display:none!important}
+#answerArea{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:12px;flex-wrap:wrap}
+#answerInput{background:#10243d;border:1px solid #52718d;color:white;border-radius:9px;padding:12px;width:180px;font-size:18px;text-align:center}
+@media(max-width:600px){#gameTop{padding:8px;font-size:12px}#gameTop button{padding:9px}canvas{width:96vw;height:65vh}#games{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.game-card{padding:11px;min-height:145px}}
+</style>
+</head>
+<body>
+
+<header>
+ <div class="brand">GM STUDIO PRESENTS</div>
+ <h1>🕹️ GM STUDIO ARCADE</h1>
+ <p>99 prostych gier. Jeden portal. Wybierz swoją ulubioną!</p>
+</header>
+
+<div class="toolbar">
+ <input id="search" type="search" placeholder="🔎 Szukaj gry..." aria-label="Szukaj gry">
+ <span id="count">99 GIER</span>
+</div>
+
+<main id="games" aria-label="Lista gier"></main>
+<footer>GRA STWORZONA PRZEZ GM STUDIO</footer>
+
+<section id="gameScreen">
+ <div id="gameTop">
+  <button id="backBtn">← MENU</button>
+  <div id="gameName">GRA</div>
+  <div id="stats">PUNKTY: 0</div>
+  <button id="restartBtn">↻</button>
+ </div>
+
+ <div id="stage">
+  <canvas id="canvas" width="900" height="600"></canvas>
+  <div id="instructions"></div>
+
+  <div class="overlay" id="loading">
+   <div style="font-size:58px">🕹️</div>
+   <div class="brand">GM STUDIO ARCADE</div>
+   <h2 id="loadingTitle">ŁADOWANIE GRY</h2>
+   <div class="loading-track"><div class="loading-fill"></div></div>
+   <p>GRA STWORZONA PRZEZ GM STUDIO</p>
+   <small style="color:#9bb8d6">PRZYGOTOWYWANIE ROZGRYWKI...</small>
+  </div>
+
+  <div class="overlay hidden" id="intro">
+   <div style="font-size:48px" id="introIcon">🎮</div>
+   <h2 id="introTitle">GOTOWY?</h2>
+   <p id="introText"></p>
+   <button id="playBtn">▶ GRAJ</button>
+  </div>
+
+  <div class="overlay hidden" id="ending">
+   <div style="font-size:54px">🏆</div>
+   <h2 id="endTitle">KONIEC GRY</h2>
+   <p id="endText"></p>
+   <button id="againBtn">↻ ZAGRAJ PONOWNIE</button>
+   <button id="endMenuBtn">⌂ MENU GIER</button>
+  </div>
+
+  <div id="answerArea" class="hidden">
+   <input id="answerInput" autocomplete="off" placeholder="Wpisz odpowiedź">
+   <button id="answerBtn">OK</button>
+  </div>
+ </div>
+
+ <div id="gameBottom">Sterowanie: myszka, dotyk lub klawiatura • GRA STWORZONA PRZEZ GM STUDIO</div>
+</section>
+
+<script>
+(()=>{
+"use strict";
+
+const $=id=>document.getElementById(id);
+const games=[];
+
+const sets=[
+ {type:"penalty",icon:"⚽",base:"Penalty",desc:"Strzelaj gole, omijaj bramkarza.",goal:"Trafiaj w światło bramki."},
+ {type:"click",icon:"🎯",base:"Łowca Punktów",desc:"Klikaj pojawiające się cele.",goal:"Kliknij jak najwięcej celów w 20 sekund."},
+ {type:"dodge",icon:"☄️",base:"Unikaj Meteorów",desc:"Unikaj spadających przeszkód.",goal:"Przetrwaj 25 sekund."},
+ {type:"catch",icon:"🧺",base:"Łapacz",desc:"Łap spadające bonusy.",goal:"Złap 15 przedmiotów."},
+ {type:"memory",icon:"🧠",base:"Pamięć Mistrza",desc:"Zapamiętuj i powtarzaj sekwencje.",goal:"Powtórz coraz dłuższy wzór."},
+ {type:"reaction",icon:"⚡",base:"Refleks",desc:"Kliknij dokładnie po sygnale.",goal:"Zdobądź 5 trafień."},
+ {type:"math",icon:"➗",base:"Matematyczny Sprint",desc:"Rozwiązuj szybkie działania.",goal:"Rozwiąż 10 zadań."},
+ {type:"aim",icon:"🏹",base:"Snajper",desc:"Trafiaj w ruchomy środek tarczy.",goal:"Traf 10 razy."},
+ {type:"collect",icon:"💎",base:"Zbieracz Kryształów",desc:"Zbieraj klejnoty i unikaj bomb.",goal:"Zbierz 12 kryształów."},
+ {type:"survival",icon:"🛡️",base:"Arena Przetrwania",desc:"Przetrwaj falę przeciwników.",goal:"Przeżyj 30 sekund."},
+ {type:"typing",icon:"⌨️",base:"Szybkie Palce",desc:"Przepisuj wyświetlane słowa.",goal:"Wpisz poprawnie 8 słów."}
+];
+
+const suffix=["Start","Turbo","Neon","Kosmos","Extreme","Pixel","Pro","Legend","Master"];
+
+sets.forEach((s,si)=>suffix.forEach((v,vi)=>{
+ const n=si*9+vi+1;
+ games.push({
+  id:n,
+  type:s.type,
+  icon:s.icon,
+  name:s.base+" "+v,
+  desc:s.desc,
+  goal:s.goal,
+  level:vi+1,
+  variant:vi
+ });
+}));
+
+const gameGrid=$("games");
+
+function renderCards(filter=""){
+ const list=games.filter(g=>
+  (g.name+" "+g.desc+" "+g.type).toLowerCase().includes(filter.toLowerCase())
+ );
+
+ gameGrid.innerHTML="";
+
+ list.forEach(g=>{
+  const card=document.createElement("article");
+  card.className="game-card";
+
+  card.innerHTML=`
+   <div>
+    <div class="num">GRA ${String(g.id).padStart(2,"0")} / 99</div>
+    <div class="emoji">${g.icon}</div>
+    <h3></h3>
+    <p></p>
+   </div>
+   <button>GRAJ ▶</button>
+  `;
+
+  card.querySelector("h3").textContent=g.name;
+  card.querySelector("p").textContent=g.desc;
+  card.querySelector("button").addEventListener("click",()=>openGame(g));
+
+  gameGrid.appendChild(card);
+ });
+
+ $("count").textContent=`${list.length} / 99 GIER`;
+}
+
+$("search").addEventListener("input",e=>renderCards(e.target.value));
+renderCards();
+
+const canvas=$("canvas");
+const ctx=canvas.getContext("2d");
+
+let current=null;
+let active=false;
+let score=0;
+let frame=0;
+let last=0;
+let objects=[];
+let player={x:450,y:510};
+let target={x:450,y:260,r:36};
+let timeLeft=0;
+let interval=null;
+let raf=0;
+let seq=[];
+let seqIndex=0;
+let answer=0;
+let round=0;
+let waiting=false;
+let readyAt=0;
+let wordIndex=0;
+
+const W=900,H=600;
+const rand=(a,b)=>a+Math.random()*(b-a);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+
+function show(id){
+ $(id).classList.remove("hidden");
+}
+
+function hide(id){
+ $(id).classList.add("hidden");
+}
+
+function openGame(g){
+ current=g;
+ $("gameScreen").style.display="flex";
+ $("gameName").textContent=`${g.icon} ${g.name}`;
+ $("loadingTitle").textContent=g.name.toUpperCase();
+
+ $("loading").classList.remove("hidden");
+ hide("intro");
+ hide("ending");
+ hide("answerArea");
+
+ $("instructions").textContent="";
+
+ $("loading").querySelector(".loading-fill").style.animation="none";
+ void $("loading").offsetWidth;
+ $("loading").querySelector(".loading-fill").style.animation="load 1.25s ease forwards";
+
+ stopLoop();
+ active=false;
+
+ setTimeout(()=>{
+  if(current!==g)return;
+  hide("loading");
+  showIntro(g);
+ },1300);
+}
+
+function showIntro(g){
+ $("introIcon").textContent=g.icon;
+ $("introTitle").textContent=g.name;
+ $("introText").textContent=g.goal+" Sterowanie: "+controlText(g.type);
+ show("intro");
+}
+
+function controlText(t){
+ return ["dodge","catch","collect","survival"].includes(t)
+  ?"strzałki / A-D lub dotyk"
+  :"kliknięcie / dotyk; w razie potrzeby klawiatura";
+}
+
+function resetGame(){
+ stopLoop();
+
+ score=0;
+ frame=0;
+ round=0;
+ objects=[];
+ player={x:450,y:510};
+ target={x:450,y:260,r:36};
+ seq=[];
+ seqIndex=0;
+ wordIndex=0;
+ waiting=false;
+ timeLeft=0;
+
+ hide("ending");
+ hide("intro");
+ hide("answerArea");
+
+ $("answerInput").value="";
+ $("instructions").textContent=current.goal;
+ $("stats").textContent="PUNKTY: 0";
+
+ active=true;
+ last=performance.now();
+
+ switch(current.type){
+  case"penalty":
+  case"click":
+  case"aim":
+   timeLeft=20;
+   break;
+
+  case"dodge":
+  case"survival":
+   timeLeft=25;
+   break;
+
+  case"catch":
+  case"collect":
+   timeLeft=35;
+   break;
+
+  case"memory":
+   seq=[Math.floor(Math.random()*4)];
+   break;
+
+  case"reaction":
+   scheduleReaction();
+   break;
+
+  case"math":
+   newMath();
+   break;
+
+  case"typing":
+   newWord();
+   break;
+ }
+
+ if(current.type==="memory")memoryShow();
+
+ if(current.type==="math"||current.type==="typing"){
+  show("answerArea");
+ }
+
+ if(current.type==="reaction"){
+  $("instructions").textContent="Poczekaj na ZIELONY sygnał. Nie klikaj za wcześnie!";
+ }
+
+ raf=requestAnimationFrame(loop);
+}
+
+function startGame(){
+ resetGame();
+}
+
+function stopLoop(){
+ if(raf)cancelAnimationFrame(raf);
+ raf=0;
+
+ if(interval)clearTimeout(interval);
+ interval=null;
+}
+
+function updateScore(n=1){
+ score+=n;
+ $("stats").textContent=`PUNKTY: ${score}`;
+}
+
+function finish(win,msg){
+ if(!active)return;
+
+ active=false;
+ stopLoop();
+ hide("answerArea");
+
+ $("endTitle").textContent=win?"ŚWIETNIE!":"KONIEC GRY";
+ $("endText").textContent=`${msg} Twój wynik: ${score} pkt.`;
+
+ show("ending");
+}
+
+function scheduleReaction(){
+ waiting=false;
+ $("stage").style.background="#311c2a";
+
+ interval=setTimeout(()=>{
+  if(!active)return;
+
+  waiting=true;
+  readyAt=performance.now();
+  $("stage").style.background="#16452f";
+  $("instructions").textContent="TERAZ! KLIKNIJ!";
+ },rand(1200,3300));
+}
+
+function newMath(){
+ const a=1+Math.floor(Math.random()*(8+current.level));
+ const b=1+Math.floor(Math.random()*(8+current.level));
+
+ const op=round%3===0?"+":round%3===1?"−":"×";
+
+ answer=op==="+"?a+b:
+        op==="−"?Math.max(a,b)-Math.min(a,b):
+        a*b;
+
+ $("instructions").textContent=`${a} ${op} ${b} = ?`;
+}
+
+const words=[
+ "KOT","DOM","LAS","PIES","KSIĘŻYC","ARBUZ",
+ "KOSMOS","PIXEL","GITARA","PRZYGODA","KOMPUTER",
+ "GWIAZDA","MOTYL","RAKIETA"
+];
+
+let currentWord="";
+
+function newWord(){
+ currentWord=pick(words);
+ $("instructions").textContent="PRZEPISZ: "+currentWord;
+ $("answerInput").value="";
+}
+
+$("answerBtn").onclick=submitAnswer;
+
+$("answerInput").addEventListener("keydown",e=>{
+ if(e.key==="Enter")submitAnswer();
+});
+
+function submitAnswer(){
+ if(!active)return;
+
+ const val=$("answerInput").value.trim().toUpperCase();
+
+ if(current.type==="math"){
+  if(Number(val)===answer){
+   updateScore(10);
+   round++;
+
+   if(round>=10){
+    finish(true,"Rozwiązałeś 10 działań!");
+   }else{
+    newMath();
+   }
+  }else{
+   updateScore(-2);
+   $("instructions").textContent="Spróbuj ponownie: "+$("instructions").textContent;
+  }
+ }else if(current.type==="typing"){
+  if(val===currentWord){
+   updateScore(10);
+   round++;
+
+   if(round>=8){
+    finish(true,"Wszystkie słowa przepisane!");
+   }else{
+    newWord();
+   }
+  }else{
+   $("instructions").textContent="BŁĄD! Spróbuj jeszcze raz: "+currentWord;
+  }
+ }
+
+ $("answerInput").value="";
+}
+
+function memoryShow(){
+ $("instructions").textContent="Zapamiętaj sekwencję...";
+
+ let i=0;
+ const colors=["#ff4e70","#4ecbff","#ffcf4e","#67e58a"];
+
+ function flash(){
+  if(!active)return;
+
+  if(i>=seq.length){
+   $("instructions").textContent="Powtórz sekwencję klikając pola.";
+   return;
+  }
+
+  target={
+   x:225+(seq[i]%2)*450,
+   y:210+Math.floor(seq[i]/2)*210,
+   r:72
+  };
+
+  ctx.clearRect(0,0,W,H);
+  drawMemoryBoard(seq[i],colors);
+
+  i++;
+  setTimeout(flash,530);
+ }
+
+ flash();
+}
+
+function drawMemoryBoard(
+ highlight=-1,
+ colors=["#ff4e70","#4ecbff","#ffcf4e","#67e58a"]
+){
+ ctx.clearRect(0,0,W,H);
+
+ for(let i=0;i<4;i++){
+  ctx.fillStyle=i===highlight?"#fff":colors[i];
+  ctx.globalAlpha=i===highlight?1:.75;
+
+  ctx.beginPath();
+  ctx.roundRect(
+   120+(i%2)*340,
+   90+Math.floor(i/2)*230,
+   320,
+   200,
+   25
+  );
+  ctx.fill();
+ }
+
+ ctx.globalAlpha=1;
+}
+
+function spawn(){
+ const type=current.type;
+
+ if(type==="click"||type==="aim"||type==="penalty"){
+  target.x=rand(110,790);
+  target.y=rand(150,480);
+  target.r=Math.max(19,40-current.level*2);
+ }else{
+  objects.push({
+   x:rand(45,855),
+   y:-30,
+   r:rand(15,27),
+   vy:rand(150,250)+current.level*15,
+   vx:rand(-35,35),
+   bad:Math.random()<(type==="collect"?.28:.12),
+   kind:Math.random()
+  });
+ }
+}
+
+function drawText(text,x,y,size=30,color="#fff"){
+ ctx.fillStyle=color;
+ ctx.font=`bold ${size}px Arial`;
+ ctx.textAlign="center";
+ ctx.fillText(text,x,y);
+}
+
+function draw(){
+ ctx.clearRect(0,0,W,H);
+
+ const grad=ctx.createLinearGradient(0,0,0,H);
+ grad.addColorStop(0,"#102d48");
+ grad.addColorStop(1,"#071426");
+
+ ctx.fillStyle=grad;
+ ctx.fillRect(0,0,W,H);
+
+ if(current.type==="memory"){
+  drawMemoryBoard(-1);
+  return;
+ }
+
+ if(["click","aim","penalty"].includes(current.type)){
+  ctx.strokeStyle="#ffffff55";
+  ctx.lineWidth=5;
+
+  ctx.beginPath();
+  ctx.arc(target.x,target.y,target.r,0,Math.PI*2);
+  ctx.stroke();
+
+  ctx.fillStyle=current.type==="penalty"?"#fff":"#70edff";
+
+  ctx.beginPath();
+  ctx.arc(target.x,target.y,target.r*.55,0,Math.PI*2);
+  ctx.fill();
+
+  ctx.fillStyle="#132238";
+
+  ctx.beginPath();
+  ctx.arc(target.x,target.y,target.r*.18,0,Math.PI*2);
+  ctx.fill();
+
+  if(current.type==="penalty"){
+   drawText("🥅",450,95,58);
+   drawText("⚽",target.x,target.y+10,25);
+  }
+ }else{
+  if(["dodge","survival","catch","collect"].includes(current.type)){
+   ctx.fillStyle=current.type==="catch"?"#70edff":"#9d7bff";
+
+   ctx.beginPath();
+   ctx.roundRect(player.x-55,player.y-18,110,35,12);
+   ctx.fill();
+
+   drawText(
+    current.type==="catch"?"🧺":
+    current.type==="collect"?"🧑":"🚀",
+    player.x,
+    player.y-28,
+    32
+   );
+  }
+
+  objects.forEach(o=>{
+   drawText(
+    o.bad?"💣":
+    current.type==="catch"?"⭐":
+    current.type==="collect"?"💎":"☄️",
+    o.x,
+    o.y+10,
+    Math.max(20,o.r*1.5)
+   );
+  });
+
+  if(current.type==="reaction"){
+   drawText(waiting?"🟢":"🔴",450,320,110);
+  }
+
+  if(current.type==="typing")drawText("⌨️",450,330,100);
+  if(current.type==="math")drawText("➗",450,330,100);
+ }
+
+ drawText(`${Math.max(0,Math.ceil(timeLeft))} s`,820,55,24,"#bdeeff");
+}
+
+function loop(now){
+ if(!active)return;
+
+ const dt=Math.min(.04,(now-last)/1000);
+ last=now;
+ frame++;
+
+ const t=current.type;
+
+ if([
+  "click","aim","penalty",
+  "dodge","survival","catch","collect"
+ ].includes(t)){
+  timeLeft-=dt;
+
+  if(timeLeft<=0){
+   finish(t==="dodge"||t==="survival"||score>=5,"Czas minął!");
+   return;
+  }
+ }
+
+ if(["click","aim","penalty"].includes(t)){
+  if(frame%Math.max(18,42-current.level*2)===0)spawn();
+
+  if(t==="aim"){
+   target.x=450+Math.sin(now/480)*260;
+  }
+ }else if(["dodge","survival","catch","collect"].includes(t)){
+  if(frame%Math.max(16,35-current.level*2)===0)spawn();
+
+  objects.forEach(o=>{
+   o.y+=o.vy*dt;
+   o.x+=o.vx*dt;
+  });
+
+  objects=objects.filter(o=>o.y<H+40);
+
+  if(t==="dodge"||t==="survival"){
+   objects.forEach(o=>{
+    if(
+     Math.abs(o.x-player.x)<48&&
+     Math.abs(o.y-player.y)<30
+    ){
+     finish(false,"Przeszkoda Cię dopadła!");
+    }
+   });
+  }else{
+   objects=objects.filter(o=>{
+    if(
+     Math.abs(o.x-player.x)<58&&
+     Math.abs(o.y-player.y)<45
+    ){
+     if(o.bad){
+      finish(false,"Złapałeś bombę!");
+      return false;
+     }
+
+     updateScore(5);
+     round++;
+
+     if(round>=(t==="catch"?15:12)){
+      finish(true,"Cel osiągnięty!");
+     }
+
+     return false;
+    }
+
+    return true;
+   });
+  }
+ }
+
+ if(active){
+  draw();
+  raf=requestAnimationFrame(loop);
+ }
+}
+
+function pointer(e){
+ if(!active)return;
+
+ const r=canvas.getBoundingClientRect();
+
+ const x=(e.clientX-r.left)*W/r.width;
+ const y=(e.clientY-r.top)*H/r.height;
+
+ const t=current.type;
+
+ if(t==="memory"){
+  const col=x<450?0:1;
+  const row=y<300?0:1;
+  const index=row*2+col;
+
+  if(index===seq[seqIndex]){
+   seqIndex++;
+
+   if(seqIndex>=seq.length){
+    updateScore(seq.length*5);
+
+    seq.push(Math.floor(Math.random()*4));
+    seqIndex=0;
+
+    setTimeout(memoryShow,400);
+
+    if(seq.length>9){
+     finish(true,"Zapamiętałeś 10 poziomów!");
+    }
+   }
+  }else{
+   finish(false,"Sekwencja nie została zapamiętana.");
+  }
+ }else if(t==="reaction"){
+  if(!waiting){
+   finish(false,"Za wcześnie! Poczekaj na zielony sygnał.");
+  }else{
+   updateScore(Math.max(
+    1,
+    Math.round(1000/(performance.now()-readyAt))
+   ));
+
+   round++;
+
+   if(round>=5){
+    finish(true,"Refleks godny mistrza!");
+   }else{
+    waiting=false;
+    $("stage").style.background="#311c2a";
+    $("instructions").textContent="Poczekaj na zielony sygnał...";
+    scheduleReaction();
+   }
+  }
+ }else if(["click","aim","penalty"].includes(t)){
+  if(Math.hypot(x-target.x,y-target.y)<target.r+12){
+   updateScore(t==="penalty"?20:10);
+   round++;
+
+   if(
+    (t==="penalty"&&round>=5)||
+    (t!=="penalty"&&score>=100)
+   ){
+    finish(true,"Świetna celność!");
+   }else{
+    spawn();
+   }
+  }else{
+   updateScore(-1);
+  }
+ }
+}
+
+canvas.addEventListener("pointerdown",pointer);
+
+window.addEventListener("keydown",e=>{
+ if(!active)return;
+
+ const t=current?.type;
+
+ if(["ArrowLeft","a","A"].includes(e.key)){
+  player.x=Math.max(55,player.x-48);
+ }
+
+ if(["ArrowRight","d","D"].includes(e.key)){
+  player.x=Math.min(845,player.x+48);
+ }
+
+ if(["ArrowUp","w","W"].includes(e.key)){
+  player.y=Math.max(100,player.y-35);
+ }
+
+ if(["ArrowDown","s","S"].includes(e.key)){
+  player.y=Math.min(550,player.y+35);
+ }
+});
+
+canvas.addEventListener("pointermove",e=>{
+ if(
+  !active||
+  !["dodge","survival","catch","collect"].includes(current.type)||
+  e.buttons===0
+ )return;
+
+ const r=canvas.getBoundingClientRect();
+
+ player.x=Math.max(
+  55,
+  Math.min(845,(e.clientX-r.left)*W/r.width)
+ );
+});
+
+$("playBtn").onclick=startGame;
+
+$("restartBtn").onclick=()=>{
+ if(current)openGame(current);
+};
+
+$("againBtn").onclick=()=>{
+ hide("ending");
+ startGame();
+};
+
+$("backBtn").onclick=$("endMenuBtn").onclick=()=>{
+ active=false;
+ stopLoop();
+ $("gameScreen").style.display="none";
+ $("stage").style.background="";
+};
+
+})();
+</script>
+</body>
+</html>
